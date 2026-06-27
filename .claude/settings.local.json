@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bun install:*)",
+      "Bash(npx tsc:*)",
+      "Bash(./node_modules/.bin/tsc -p electron/tsconfig.json)",
+      "Bash(node scripts/copy-ffmpeg.js)",
+      "Bash(./node_modules/.bin/next build:*)"
+    ]
+  }
+}

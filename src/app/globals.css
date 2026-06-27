@@ -1,0 +1,270 @@
+@import "tailwindcss";
+
+@theme {
+  /* Material 3 Color Palette (Light Mode defaults) */
+  --color-m3-primary: #1a73e8;
+  --color-m3-on-primary: #ffffff;
+  --color-m3-primary-container: #d3e3fd;
+  --color-m3-on-primary-container: #041e49;
+
+  --color-m3-secondary: #001d35;
+  --color-m3-on-secondary: #ffffff;
+  --color-m3-secondary-container: #c2e7ff;
+  --color-m3-on-secondary-container: #001d35;
+
+  --color-m3-surface: #f8f9fa;
+  --color-m3-on-surface: #1f1f1f;
+  --color-m3-surface-variant: #f1f3f4;
+  --color-m3-on-surface-variant: #444746;
+
+  --color-m3-outline: #747775;
+  --color-m3-outline-variant: #c4c7c5;
+
+  --color-m3-error: #b3261e;
+  --color-m3-on-error: #ffffff;
+
+  /* Legacy compatibility (briefly kept if needed during migration) */
+  --color-primary: var(--color-m3-primary);
+  --color-background: var(--color-m3-surface);
+  --color-surface: #ffffff;
+  --color-border: var(--color-m3-outline-variant);
+  --color-text: var(--color-m3-on-surface);
+  --color-text-muted: var(--color-m3-on-surface-variant);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family:
+    "Inter",
+    "Roboto",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  background-color: var(--color-m3-surface);
+  color: var(--color-m3-on-surface);
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+/* Material 3 Typography */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: "Google Sans", "Inter", sans-serif;
+  color: var(--color-m3-on-surface);
+  font-weight: 500;
+  margin: 0;
+}
+
+/* Material 3 Card */
+@utility m3-card {
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 24px;
+  border: 1px solid var(--color-m3-outline-variant);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+@utility m3-card-elevated {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.24);
+  
+  &:hover {
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+    background-color: var(--color-m3-surface-variant);
+  }
+}
+
+/* Material 3 Button */
+@utility m3-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 24px;
+  border-radius: 100px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: none;
+  gap: 8px;
+  text-decoration: none;
+  height: 40px;
+}
+
+@utility m3-btn-primary {
+  background-color: var(--color-m3-primary);
+  color: var(--color-m3-on-primary);
+  
+  &:hover {
+    background-color: #1a73e8;
+    box-shadow:
+      0 1px 2px 0 rgba(60, 64, 67, 0.302),
+      0 1px 3px 1px rgba(60, 64, 67, 0.149);
+  }
+}
+
+@utility m3-btn-tonal {
+  background-color: var(--color-m3-secondary-container);
+  color: var(--color-m3-on-secondary-container);
+  
+  &:hover {
+    background-color: #d3e3fd;
+  }
+}
+
+@utility m3-btn-outline {
+  background-color: transparent;
+  color: var(--color-m3-primary);
+  border: 1px solid var(--color-m3-outline);
+  
+  &:hover {
+    background-color: rgba(26, 115, 232, 0.04);
+  }
+}
+
+/* Drop Zone Modernization */
+@utility m3-drop-zone {
+  border: 2px dashed var(--color-m3-outline-variant);
+  border-radius: 24px;
+  padding: 48px;
+  text-align: center;
+  background: #ffffff;
+  transition: all 0.3s ease;
+  cursor: pointer;
+
+  &:hover,
+  &.active {
+    border-color: var(--color-m3-primary);
+    background-color: rgba(26, 115, 232, 0.04);
+  }
+}
+
+/* Animation utilities */
+@keyframes m3-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-m3-fade {
+  animation: m3-fade-in 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+/* Legacy Support / Utilities */
+.btn {
+  @apply m3-btn;
+}
+.btn-primary {
+  @apply m3-btn-primary;
+}
+.card {
+  @apply m3-card;
+}
+@utility progress-bar {
+  height: 4px;
+  background: var(--color-m3-surface-variant);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+@utility progress-bar-fill {
+  height: 100%;
+  background: var(--color-m3-primary);
+  transition: width 0.3s ease;
+}
+
+@utility thumbnail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+  padding: 16px;
+}
+
+@utility thumbnail-item {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid var(--color-m3-outline-variant);
+  transition: all 0.2s;
+  
+  &:hover {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  }
+}
+
+/* Custom Scrollbars - Google/Material Style */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-m3-outline-variant);
+  border-radius: 10px;
+  border: 2px solid var(--color-m3-surface);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-m3-outline);
+}
+
+/* Platform-Specific Typography & UI */
+.platform-windows body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.platform-mac body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.platform-linux body {
+  -webkit-font-smoothing: subpixel-antialiased;
+}
+
+/* Standalone Mode UI Optimizations */
+.standalone-mode header {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.standalone-mode main {
+  padding-top: 16px;
+}
+
+.standalone-mode h1 {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Fix for potential overflow in standalone mode */
+.standalone-mode {
+  overscroll-behavior-y: contain;
+}
