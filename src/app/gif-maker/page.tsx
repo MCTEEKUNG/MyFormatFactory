@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
-import { Upload, X, Download, Images, Check, GripVertical } from "lucide-react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { Upload, X, Download, Images, Check, GripVertical, AlertCircle } from "lucide-react";
 import { saveAs } from "file-saver";
 
 interface Frame {
@@ -17,9 +17,18 @@ export default function GifMakerPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [isDone, setIsDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const workerRef = useRef<Worker | null>(null);
+
+  // Terminate any running worker on unmount to prevent leaks
+  useEffect(() => {
+    return () => {
+      workerRef.current?.terminate();
+    };
+  }, []);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -98,6 +107,7 @@ export default function GifMakerPage() {
     setIsProcessing(true);
     setProgress(0);
     setIsDone(false);
+    setError(null);
 
     try {
       // Load all images
@@ -141,6 +151,8 @@ export default function GifMakerPage() {
         height: canvas.height
       });
 
+      workerRef.current = worker;
+
       worker.onmessage = (e) => {
         if (e.data.type === 'progress') {
           setProgress(e.data.value);
@@ -151,21 +163,36 @@ export default function GifMakerPage() {
           setIsDone(true);
           setIsProcessing(false);
           worker.terminate();
+          workerRef.current = null;
         } else if (e.data.type === 'error') {
-          throw new Error(e.data.message);
+          // Don't throw inside an async callback — it's unhandled and leaks the worker
+          setError(e.data.message || "Error creating GIF");
+          setIsProcessing(false);
+          worker.terminate();
+          workerRef.current = null;
         }
+      };
+
+      // Catch low-level worker crashes so they don't silently leak
+      worker.onerror = (e) => {
+        setError(e.message ?? "Worker error");
+        setIsProcessing(false);
+        worker.terminate();
+        workerRef.current = null;
       };
     } catch (error) {
       console.error("Error creating GIF:", error);
-      alert("Error creating GIF");
-    } finally {
+      setError("Error creating GIF");
       setIsProcessing(false);
+      // Note: isProcessing is cleared here (not in finally) so the worker's
+      // async messages can control it after postMessage returns
     }
   };
 
   const clearAll = () => {
     setFrames([]);
     setIsDone(false);
+    setError(null);
     setProgress(0);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -182,6 +209,14 @@ export default function GifMakerPage() {
           Create high-quality animated GIFs from your images
         </p>
       </div>
+
+      {/* Error Message */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-4 mb-8 flex items-center gap-3 text-red-700 animate-m3-fade">
+          <AlertCircle size={20} />
+          <span className="text-sm font-medium">{error}</span>
+        </div>
+      )}
 
       {/* Add Images / Drop Zone */}
       {frames.length === 0 && (

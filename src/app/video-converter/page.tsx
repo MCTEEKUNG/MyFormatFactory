@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Upload, Download, X, AlertCircle, Check } from "lucide-react";
 import { saveAs } from "file-saver";
 
@@ -20,6 +20,18 @@ export default function VideoConverterPage() {
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const videoUrlRef = useRef<string | null>(null);
+  const workerRef = useRef<Worker | null>(null);
+
+  // Revoke the current blob URL and terminate any running worker on unmount
+  useEffect(() => {
+    return () => {
+      if (videoUrlRef.current) {
+        URL.revokeObjectURL(videoUrlRef.current);
+      }
+      workerRef.current?.terminate();
+    };
+  }, []);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -34,7 +46,12 @@ export default function VideoConverterPage() {
     setError(null);
     setIsDone(false);
 
+    // Revoke any previous blob URL before creating a new one
+    if (videoUrlRef.current) {
+      URL.revokeObjectURL(videoUrlRef.current);
+    }
     const url = URL.createObjectURL(file);
+    videoUrlRef.current = url;
     const videoEl = document.createElement("video");
     videoEl.src = url;
 
@@ -93,19 +110,25 @@ export default function VideoConverterPage() {
     const totalFrames = Math.floor(duration * fps);
     const frameDelay = 1000 / fps;
 
-    videoEl.currentTime = 0;
-
-    // Capture frames
+    // Capture frames.
+    // Assign onseeked BEFORE setting currentTime to avoid missing a seek event
+    // that resolves synchronously. Skip the seek if we're already at the target
+    // (re-assigning currentTime to its current value doesn't fire 'seeked').
     for (let i = 0; i < totalFrames; i++) {
-      await new Promise<void>((resolve) => {
-        videoEl.currentTime = (i / fps);
-        videoEl.onseeked = () => {
-          ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-          frames.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
-          resolve();
-        };
-      });
+      const targetTime = i / fps;
+      if (videoEl.currentTime !== targetTime) {
+        await new Promise<void>((resolve) => {
+          videoEl.onseeked = () => resolve();
+          videoEl.currentTime = targetTime;
+        });
+      }
+      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+      frames.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
       setProgress((i / totalFrames) * 70);
+    }
+
+    if (frames.length === 0) {
+      throw new Error("No frames captured — the video may be too short to convert to GIF");
     }
 
     setProgress(70);
@@ -136,6 +159,7 @@ export default function VideoConverterPage() {
 
     return new Promise<void>((resolve, reject) => {
       const worker = new Worker(new URL('./video.worker.ts', import.meta.url));
+      workerRef.current = worker;
 
       // Pass the local FFmpeg base URL so the worker loads WASM from bundled files
       const ffmpegBaseURL = `${window.location.origin}/ffmpeg`;
@@ -153,16 +177,29 @@ export default function VideoConverterPage() {
           saveAs(blob, newName);
           setProgress(100);
           worker.terminate();
+          workerRef.current = null;
           resolve();
         } else if (e.data.type === 'error') {
           worker.terminate();
+          workerRef.current = null;
           reject(new Error(e.data.message));
         }
+      };
+
+      // Catch low-level worker crashes (e.g. WASM OOM) so they don't silently leak
+      worker.onerror = (e) => {
+        worker.terminate();
+        workerRef.current = null;
+        reject(new Error(e.message ?? 'Worker error'));
       };
     });
   };
 
   const reset = () => {
+    if (videoUrlRef.current) {
+      URL.revokeObjectURL(videoUrlRef.current);
+      videoUrlRef.current = null;
+    }
     setVideo(null);
     setIsDone(false);
     setError(null);

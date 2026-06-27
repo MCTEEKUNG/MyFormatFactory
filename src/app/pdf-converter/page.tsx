@@ -8,6 +8,41 @@ import { saveAs } from "file-saver";
 
 type Mode = "pdf-to-image" | "image-to-pdf";
 
+/**
+ * Re-encode any browser-supported image blob to JPEG via canvas.
+ * pdf-lib only supports PNG and JPEG natively; this handles WEBP, BMP, etc.
+ * A white background is composited first so transparent images don't go black.
+ */
+async function reencodeToJpeg(blob: Blob): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(
+        (jpegBlob) => {
+          if (!jpegBlob) { reject(new Error("Canvas toBlob failed")); return; }
+          jpegBlob.arrayBuffer().then(resolve, reject);
+        },
+        "image/jpeg",
+        0.92
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Failed to load image for re-encoding"));
+    };
+    img.src = url;
+  });
+}
+
 interface PageItem {
   id: string;
   file: File;
@@ -236,10 +271,17 @@ export default function PDFConverterPage() {
         const imageBytes = await imageData.arrayBuffer();
 
         let image;
-        if (page.file.type === "image/png" || page.preview?.startsWith("data:image/png")) {
+        const isPng = page.file.type === "image/png" || page.preview?.startsWith("data:image/png");
+        if (isPng) {
           image = await pdfDoc.embedPng(imageBytes);
-        } else {
+        } else if (page.file.type === "image/jpeg" || page.file.type === "image/jpg") {
+          // Native JPEG — embed directly
           image = await pdfDoc.embedJpg(imageBytes);
+        } else {
+          // WEBP, BMP, GIF, or any other format pdf-lib can't embed directly —
+          // re-encode through canvas to JPEG first
+          const jpegBytes = await reencodeToJpeg(imageData);
+          image = await pdfDoc.embedJpg(jpegBytes);
         }
 
         const pdfPage = pdfDoc.addPage([image.width, image.height]);
